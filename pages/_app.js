@@ -6,15 +6,15 @@ import { Provider, createStore } from 'jotai'
 import { SWRConfig } from 'swr'
 import RouteGuard from '@/src/Component/RouteGuard'
 import { useEffect, useMemo, useState } from 'react'
-import { fetchListing, sessionUser, watchSession } from '@/lib/authenticate'
+import { useRouter } from 'next/router'
+import { sessionUser, watchSession } from '@/lib/authenticate'
 
 const swr = {
-  fetcher: fetchListing,
   provider: () => new Map(),
-  shouldRetryOnError: (error) => ![401, 403, 404].includes(error.status),
 }
 
-export default function App({ Component, pageProps, router }) {
+export default function App({ Component, pageProps }) {
+  const router = useRouter()
   const [token, setToken] = useState(undefined)
   useEffect(() => watchSession(setToken), [])
   useEffect(() => {
@@ -23,20 +23,27 @@ export default function App({ Component, pageProps, router }) {
 
   // Never share cached bids or selected rows between accounts or players.
   const player = router.query.playerName
-  const store = useMemo(() => {
-    const state = createStore()
-    state.set(loggedInAtom, sessionUser(token))
-    return state
-  }, [token, player])
-
+  const user = sessionUser(token)
   if (token === undefined) return null
   return (
+    <PlayerScope key={JSON.stringify([player, user])} user={user}>
+      <Component {...pageProps} />
+    </PlayerScope>
+  )
+}
+
+function PlayerScope({ user, children }) {
+  const store = useMemo(() => {
+    const state = createStore()
+    state.set(loggedInAtom, user)
+    return state
+  }, [user])
+
+  return (
     <Provider store={store}>
-      <SWRConfig key={sessionUser(token) ?? 'guest'} value={swr}>
+      <SWRConfig value={swr}>
         <RouteGuard>
-          <Layout>
-            <Component {...pageProps} />
-          </Layout>
+          <Layout>{children}</Layout>
         </RouteGuard>
       </SWRConfig>
     </Provider>

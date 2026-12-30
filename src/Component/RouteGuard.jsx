@@ -11,7 +11,7 @@ export default function RouteGuard({ children }) {
   let redirect = null
   if (router.isReady && router.pathname === '/player/[playerName]') {
     if (!players.has(player)) redirect = '/'
-    else if (!canView(player, user)) redirect = '/restricted'
+    else if (!canView(player, user)) redirect = user ? '/restricted' : '/login'
   }
 
   useEffect(() => {
