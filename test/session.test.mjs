@@ -10,8 +10,9 @@ test('private players require membership', () => {
   assert.equal(canView('standard', null), true)
 })
 
-test('old tokens without exp and expired sessions require login', () => {
-  assert.equal(validSession({ userName: 'jeff' }), false)
+test('allow indefinite sessions but honor existing expiration dates', () => {
+  assert.equal(validSession({ userName: 'jeff' }), true)
+  assert.equal(validSession({ userName: 'jeff', exp: null }), false)
   assert.equal(validSession({ exp: 3 }, 1000), false)
   assert.equal(validSession({ userName: 'jeff', exp: 3 }, 2999), true)
   assert.equal(validSession({ userName: 'jeff', exp: 3 }, 3000), false)
