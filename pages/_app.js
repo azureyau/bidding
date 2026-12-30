@@ -1,49 +1,44 @@
 import '@/styles/globals.css'
-import Error from 'next/error'
 import 'bootstrap/dist/css/bootstrap.min.css'
 import Layout from '@/src/Component/layout'
 import { loggedInAtom } from '@/store'
-import { useAtom } from 'jotai'
+import { Provider, createStore } from 'jotai'
 import { SWRConfig } from 'swr'
 import RouteGuard from '@/src/Component/RouteGuard'
-import { useEffect } from 'react'
-import { readToken } from '@/lib/authenticate'
+import { useEffect, useMemo, useState } from 'react'
+import { fetchListing, sessionUser, watchSession } from '@/lib/authenticate'
 
-const fetcher = async (...args) => {
-  const response = await fetch(...args)
-
-  if (!response.ok) {
-    throw new Error(`Request failed with status: ${response.status}`)
-  }
-
-  return response.json()
+const swr = {
+  fetcher: fetchListing,
+  provider: () => new Map(),
+  shouldRetryOnError: (error) => ![401, 403, 404].includes(error.status),
 }
 
-export default function App({ Component, pageProps }) {
-  const [, setLoggedIn] = useAtom(loggedInAtom)
+export default function App({ Component, pageProps, router }) {
+  const [token, setToken] = useState(undefined)
+  useEffect(() => watchSession(setToken), [])
   useEffect(() => {
-    fetch('https://biddingapi.onrender.com/ping')
-      .then(() => {
-        console.log('Backend wake-up ping sent.')
-      })
-      .catch((err) => {
-        console.log('Ping failed (backend may still be waking up):', err)
-      })
-    const token = readToken()
-    if (token?.userName) {
-      setLoggedIn(token.userName)
-    }
+    fetch(new URL('/ping', process.env.NEXT_PUBLIC_API_URL)).catch(() => {})
   }, [])
 
+  // Never share cached bids or selected rows between accounts or players.
+  const player = router.query.playerName
+  const store = useMemo(() => {
+    const state = createStore()
+    state.set(loggedInAtom, sessionUser(token))
+    return state
+  }, [token, player])
+
+  if (token === undefined) return null
   return (
-    <>
-      <SWRConfig value={{ fetcher }}>
+    <Provider store={store}>
+      <SWRConfig key={sessionUser(token) ?? 'guest'} value={swr}>
         <RouteGuard>
           <Layout>
             <Component {...pageProps} />
           </Layout>
         </RouteGuard>
       </SWRConfig>
-    </>
+    </Provider>
   )
 }

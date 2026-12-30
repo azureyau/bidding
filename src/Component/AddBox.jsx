@@ -1,4 +1,5 @@
-import { getToken } from '@/lib/authenticate'
+import { useState } from 'react'
+import { requestListing } from '@/lib/authenticate'
 import { addModeAtom, biddingSeqAtom } from '@/store'
 import { useAtom } from 'jotai'
 import { Button, Col, Container, Form, Row } from 'react-bootstrap'
@@ -13,8 +14,7 @@ export default function AddBox(props) {
   } = useForm()
   const [biddingSeq] = useAtom(biddingSeqAtom)
   const [_, setAddMode] = useAtom(addModeAtom)
-  const server = 'https://biddingapi.onrender.com/api/listings/'
-  // const server = 'http://localhost:3000/api/listings/'
+  const [warning, setWarning] = useState('')
 
   const getBidRank = (bidValue) => {
     const match = bidValue
@@ -79,28 +79,21 @@ export default function AddBox(props) {
         ///pass bid's id, to be fixed
         else newBidData?.previous_seq.push(bid._id)
       }
-      const response = await fetch(`${server}${props?.playerName}`, {
+      await requestListing(props.playerName, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `JWT ${getToken()}`,
-        },
         body: JSON.stringify(newBidData),
       })
-
-      if (response.ok) {
-        reset() // Reset the form if using useForm()
-        setAddMode(false) // Optionally exit add mode
-      } else {
-        console.error('Failed to submit bid')
-      }
+      reset()
+      setAddMode(false)
+      props.onSaved()
     } catch (error) {
-      console.error('Error submitting bid:', error)
+      setWarning(error.message)
     }
   }
   return (
     <>
       <p>AddBox</p>
+      {warning && <p role='alert'>{warning}</p>}
       <Container>
         <Form>
           <Form.Group className='mb-3'>

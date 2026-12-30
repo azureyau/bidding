@@ -2,23 +2,20 @@ import { Card, Form, Alert, Button } from 'react-bootstrap'
 import { useState } from 'react'
 import { authenticateUser } from '@/lib/authenticate'
 import { useRouter } from 'next/router'
-import { loggedInAtom } from '@/store'
-import { useAtom } from 'jotai'
+import { players } from '@/lib/session.mjs'
 
 export default function Login() {
   const [warning, setWarning] = useState('')
   const [user, setUser] = useState('')
   const [password, setPassword] = useState('')
-  const [, setLoggedIn] = useAtom(loggedInAtom)
   const router = useRouter()
 
   async function handleSubmit(e) {
     e.preventDefault()
 
     try {
-      await authenticateUser(user, password)
-      setLoggedIn(user)
-      router.push(`/player/${user}`)
+      const name = await authenticateUser(user, password)
+      router.push(players.has(name) ? '/player/' + name : '/')
     } catch (err) {
       setWarning(err.message)
     }

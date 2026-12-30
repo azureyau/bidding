@@ -9,7 +9,7 @@ import { removeToken } from '@/lib/authenticate'
 
 export default function MainNav() {
   const router = useRouter()
-  const [loggedIn, setLoggedIn] = useAtom(loggedInAtom)
+  const [loggedIn] = useAtom(loggedInAtom)
   const [isExpanded, setIsExpanded] = useState(false)
   return (
     <>
@@ -109,9 +109,7 @@ export default function MainNav() {
               <NavDropdown.Item
                 onClick={() => {
                   removeToken()
-
-                  setLoggedIn(null)
-                  router.push('/')
+                  router.replace('/')
                 }}
               >
                 Log out
