@@ -1,3 +1,4 @@
+import { confirmAddedBid } from '@/lib/addBid.mjs'
 import { useState } from 'react'
 import { requestListing } from '@/lib/authenticate'
 import { addModeAtom, biddingSeqAtom } from '@/store'
@@ -10,7 +11,7 @@ export default function AddBox(props) {
     register,
     reset,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm()
   const [biddingSeq] = useAtom(biddingSeqAtom)
   const [_, setAddMode] = useAtom(addModeAtom)
@@ -55,47 +56,43 @@ export default function AddBox(props) {
   }
 
   const submitForm = async (data) => {
+    setWarning('')
     try {
-      // Preparing the object to match the desired structure
       const newBidData = {
-        bidName: data.bidName.toLowerCase(),
-        meaning: data.meaning,
+        bidName: data.bidName.trim().toLowerCase(),
+        meaning: data.meaning.trim(),
         author: 'JY',
         update_date: new Date().toLocaleDateString('en-GB', {
           day: 'numeric',
           month: 'short',
           year: 'numeric',
         }), // Set to current date in specified format
-        response: [], // Assuming response is an ID from form
-        previous_seq: [], // Assuming this is passed as an array
+        previous_seq: biddingSeq.map((bid) =>
+          bid.universal && bid.bidName === 'p' && !bid._id ? 'p' : bid._id
+        ),
         fv: data.fv || false,
         uf: data.uf || false,
         vul: data.vul || false,
         non_vul: data.non_vul || false,
       }
-      for (const bid of biddingSeq) {
-        if (bid.universal && bid.bidName == 'p')
-          newBidData?.previous_seq.push('67252d25d9fc91c90e87d1d8')
-        ///pass bid's id, to be fixed
-        else newBidData?.previous_seq.push(bid._id)
-      }
-      await requestListing(props.playerName, {
+      const response = await requestListing(props.playerName, {
         method: 'POST',
         body: JSON.stringify(newBidData),
       })
-      reset()
-      setAddMode(false)
-      props.onSaved()
+      await confirmAddedBid(response)
     } catch (error) {
-      setWarning(error.message)
+      setWarning(error.message || 'Could not save the bid. Please try again.')
+      return
     }
+    reset()
+    setAddMode(false)
+    props.onSaved()
   }
   return (
     <>
       <p>AddBox</p>
-      {warning && <p role='alert'>{warning}</p>}
       <Container>
-        <Form>
+        <Form id='add-bid' onSubmit={handleSubmit(submitForm)}>
           <Form.Group className='mb-3'>
             <Form.Label>Bid Name:</Form.Label>
             <Form.Control
@@ -118,8 +115,14 @@ export default function AddBox(props) {
             <Form.Control
               type='text'
               placeholder='NAT'
-              {...register('meaning')}
+              isInvalid={!!errors.meaning}
+              {...register('meaning', {
+                validate: (value) => !!value?.trim() || 'Explanation is required',
+              })}
             />
+            <Form.Control.Feedback type='invalid'>
+              {errors.meaning?.message}
+            </Form.Control.Feedback>
           </Form.Group>
 
           <div key='vulnerability' className='mb-3'>
@@ -158,14 +161,15 @@ export default function AddBox(props) {
             />
           </div>
         </Form>
+        {warning && <div className='alert alert-danger' role='alert'>{warning}</div>}
         <Row>
           <Col md={3}>
-            <Button variant='primary' onClick={handleSubmit(submitForm)}>
-              Submit
+            <Button variant='primary' form='add-bid' type='submit' disabled={isSubmitting}>
+              {isSubmitting ? 'Saving…' : 'Submit'}
             </Button>{' '}
           </Col>
           <Col md={3}>
-            <Button variant='secondary' onClick={() => setAddMode(false)}>
+            <Button variant='secondary' disabled={isSubmitting} onClick={() => setAddMode(false)}>
               Cancel
             </Button>
           </Col>
