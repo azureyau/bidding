@@ -1,91 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import MainFrame from '@/src/Component/MainFrame'
-import useSWR, { mutate } from 'swr'
+import useSWR from 'swr'
 import { useRouter } from 'next/router'
 import ControlBar from '@/src/Component/ControlBar'
-import { useAtom } from 'jotai'
-import {
-  addModeAtom,
-  biddingSeqAtom,
-  editingModeAtom,
-  respOptionsAtom,
-} from '@/store'
-import { parseCookies } from 'nookies'
-import { readToken } from '@/lib/authenticate'
+import { useAtomValue } from 'jotai'
+import { biddingSeqAtom } from '@/store'
 
-export async function getServerSideProps(context) {
-  const { username } = context.params
-  const cookies = parseCookies(context)
-  const token = cookies.token ? readToken(cookies.token) : null
-
-  if (username === 'daniel' || username === 'danielfv') {
-    if (!token || (token.userName !== 'daniel' && token.userName !== 'jeff')) {
-      return {
-        redirect: {
-          destination: '/restricted',
-          permanent: false,
-        },
-      }
-    }
-  }
-
-  return {
-    props: {
-      username: username ?? null,
-    },
-  }
-}
-
-export default function Player({ username }) {
+export default function Player() {
   const router = useRouter()
-  const [, setResOptions] = useAtom(respOptionsAtom)
-  const [editingMode, setEditingMode] = useAtom(editingModeAtom)
-  const [addMode, setAddMode] = useAtom(addModeAtom)
   const { playerName } = router.query
-
-  const allowedPlayerNames = [
-    'daniel',
-    'danielfv',
-    'rani',
-    'jacky',
-    'test',
-    'standard',
-  ]
-  const server = 'https://biddingapi.onrender.com/api/listings/'
-  const [biddingSeq, setBiddingSeq] = useAtom(biddingSeqAtom)
-  const [fetchPath, setFetchPath] = useState()
-  useEffect(() => {
-    if (playerName) {
-      if (!allowedPlayerNames.includes(playerName)) router.push('/')
-
-      setBiddingSeq([])
-      setEditingMode(false)
-      setAddMode(false)
-    }
-  }, [playerName])
-  useEffect(() => {
-    if (playerName) {
-      mutate(fetchPath)
-    }
-  }, [editingMode, addMode, fetchPath])
+  const sequence = useAtomValue(biddingSeqAtom)
+  const parent = [...sequence].reverse().find((bid) => !bid.universal)
+  const path = parent ? playerName + '?objID=' + parent._id : playerName
+  const { data, error, mutate } = useSWR(path)
 
   useEffect(() => {
-    const revSeq = biddingSeq?.slice().reverse()
-    let found = false
-    for (const bid of revSeq) {
-      if (!bid.universal) {
-        setFetchPath(`${server}${playerName}` + '?objID=' + `${bid._id}`)
+    if (error?.status === 403) router.replace('/restricted')
+    if (error?.status === 401) router.replace('/login')
+  }, [error, router])
 
-        found = true
-        break
-      }
-    }
-    if (!found) {
-      setFetchPath(`${server}${playerName}`)
-    }
-  }, [biddingSeq, playerName])
-
-  const { data: apiData, isLoading } = useSWR(playerName ? fetchPath : null)
+  if (error) return <p role="alert">{error.message}</p>
+  if (!data) return <p role="status">Loading bids…</p>
 
   const letterOrder = { p: 0, c: 1, d: 2, h: 3, s: 4, n: 5 }
   const sortResponse = (arr) => {
@@ -113,38 +48,14 @@ export default function Player({ username }) {
       return letterOrder[aLetter] - letterOrder[bLetter]
     })
   }
-  useEffect(() => {
-    if (playerName && !isLoading && apiData) {
-      console.log('apiData', apiData)
-      const dataCopy = [...apiData]
-      sortResponse(dataCopy)
-      console.log('sorted:', dataCopy)
-      setResOptions(dataCopy)
-    }
-  }, [apiData])
 
-  useEffect(() => {
-    if (fetchPath && playerName) {
-      console.log('Mutating with fetchPath:', fetchPath)
-      mutate(fetchPath) // Trigger revalidation with updated fetchPath
-    }
-  }, [fetchPath, mutate, playerName]) // Separate effect to trigger mutation
-  if (isLoading)
-    return (
-      <>
-        <div className='spinner-border' role='status'></div>
-        <p>loading.. Please wait</p>
-      </>
-    )
-  let pName = playerName
-    ? playerName[0].toUpperCase() + playerName.slice(1)
-    : ''
-
+  const options = [...data]
+  sortResponse(options)
+  const name = playerName[0].toUpperCase() + playerName.slice(1)
   return (
     <>
-      <div className='container-fluid'></div>
-      <ControlBar player={pName} />
-      <MainFrame playerName={playerName} />
+      <ControlBar player={name} />
+      <MainFrame playerName={playerName} options={options} onSaved={() => mutate()} />
     </>
   )
 }

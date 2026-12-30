@@ -1,28 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useRouter } from 'next/router'
-import { useAtom } from 'jotai'
+import { useAtomValue } from 'jotai'
 import { loggedInAtom } from '@/store'
+import { canView, players } from '@/lib/session.mjs'
 
 export default function RouteGuard({ children }) {
   const router = useRouter()
-  const [authorized, setAuthorized] = useState(false)
-  const [loggedIn] = useAtom(loggedInAtom)
+  const user = useAtomValue(loggedInAtom)
+  const player = router.query.playerName
+  let redirect = null
+  if (router.isReady && router.pathname === '/player/[playerName]') {
+    if (!players.has(player)) redirect = '/'
+    else if (!canView(player, user)) redirect = '/restricted'
+  }
 
   useEffect(() => {
-    if (!router.isReady) return
+    if (redirect) router.replace(redirect)
+  }, [redirect, router])
 
-    const path = router.asPath
-    const isDanielPage =
-      path === '/player/daniel' || path === '/player/danielfv'
-
-    if (isDanielPage && loggedIn !== 'daniel' && loggedIn !== 'jeff') {
-      router.replace('/restricted')
-    } else {
-      setAuthorized(true)
-    }
-  }, [router.isReady, loggedIn, router])
-
-  if (!authorized) return null
-
-  return <>{children}</>
+  return router.isReady && !redirect ? children : null
 }

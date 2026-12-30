@@ -1,4 +1,5 @@
-import { getToken } from '@/lib/authenticate'
+import { useState } from 'react'
+import { requestListing } from '@/lib/authenticate'
 import { editingModeAtom, selectionAtom } from '@/store'
 import { useAtom } from 'jotai'
 import { Button, Col, Container, Form, Row } from 'react-bootstrap'
@@ -10,8 +11,7 @@ export default function EditingBox(props) {
   const { register, handleSubmit, reset } = useForm({
     defaultValues: { bidName: selection.bidName, meaning: selection.meaning },
   })
-  const server = 'https://biddingapi.onrender.com/api/listings/'
-  // const server = 'http://localhost:3000/api/listings/'
+  const [warning, setWarning] = useState('')
 
   async function submitForm(data) {
     try {
@@ -32,33 +32,21 @@ export default function EditingBox(props) {
         vul: data.vul || false,
         non_vul: data.non_vul || false,
       }
-      const response = await fetch(
-        `${server}${props?.playerName}?objID=${selection._id}`,
-        {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `JWT ${getToken()}`,
-          },
-          body: JSON.stringify(newBidData),
-        }
-      )
-      console.log(`${server}${props?.playerName}?objID=${selection._id}`)
-      console.log(response.ok)
-      if (response.ok) {
-        reset() // Reset the form if using useForm()
-        setEditingMode(false) // Optionally exit add mode
-      } else {
-        console.error('Failed to submit bid')
-      }
+      await requestListing(props.playerName + '?objID=' + selection._id, {
+        method: 'PUT',
+        body: JSON.stringify(newBidData),
+      })
+      reset()
+      setEditingMode(false)
+      props.onSaved()
     } catch (error) {
-      console.error('Error submitting bid:', error)
+      setWarning(error.message)
     }
   }
-
   return (
     <>
       <p>editingBox</p>
+      {warning && <p role='alert'>{warning}</p>}
       <Container>
         <Form>
           <Form.Group className='mb-3'>

@@ -31,11 +31,11 @@ export default function MainFrame(props) {
         )}
       </Container>
       {editingMode ? (
-        <EditingBox playerName={props?.playerName} />
+        <EditingBox playerName={props.playerName} onSaved={props.onSaved} />
       ) : addMode ? (
-        <AddBox playerName={props?.playerName} />
+        <AddBox playerName={props.playerName} onSaved={props.onSaved} />
       ) : (
-        <BiddingBox />
+        <BiddingBox options={props.options} />
       )}
     </>
   )
