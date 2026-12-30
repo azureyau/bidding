@@ -4,22 +4,37 @@ import useSWR from 'swr'
 import { useRouter } from 'next/router'
 import ControlBar from '@/src/Component/ControlBar'
 import { useAtomValue } from 'jotai'
-import { biddingSeqAtom } from '@/store'
+import { fetchListing } from '@/lib/authenticate'
+import { listingKey } from '@/lib/listings.mjs'
+import { biddingSeqAtom, loggedInAtom } from '@/store'
 
 export default function Player() {
   const router = useRouter()
   const { playerName } = router.query
   const sequence = useAtomValue(biddingSeqAtom)
-  const parent = [...sequence].reverse().find((bid) => !bid.universal)
-  const path = parent ? playerName + '?objID=' + parent._id : playerName
-  const { data, error, mutate } = useSWR(path)
+  const user = useAtomValue(loggedInAtom)
+  const key = listingKey(playerName, user, sequence)
+  const { data, error, mutate } = useSWR(key, fetchListing, {
+    shouldRetryOnError: false,
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    keepPreviousData: false,
+  })
 
   useEffect(() => {
     if (error?.status === 403) router.replace('/restricted')
     if (error?.status === 401) router.replace('/login')
   }, [error, router])
 
-  if (error) return <p role="alert">{error.message}</p>
+  if (!key) return null
+  if (error) return (
+    <div role="alert">
+      {error.message}{' '}
+      {![401, 403].includes(error.status) && (
+        <button type="button" onClick={() => mutate()}>Retry</button>
+      )}
+    </div>
+  )
   if (!data) return <p role="status">Loading bids…</p>
 
   const letterOrder = { p: 0, c: 1, d: 2, h: 3, s: 4, n: 5 }
