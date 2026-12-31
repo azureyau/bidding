@@ -5,12 +5,27 @@ import { useRouter } from 'next/router'
 import { useState } from 'react'
 import { useAtom } from 'jotai'
 import { loggedInAtom } from '@/store'
-import { removeToken } from '@/lib/authenticate'
+import { logOutEverywhere, removeToken } from '@/lib/authenticate'
 
 export default function MainNav() {
   const router = useRouter()
   const [loggedIn] = useAtom(loggedInAtom)
   const [isExpanded, setIsExpanded] = useState(false)
+  const [revoking, setRevoking] = useState(false)
+
+  async function revokeAll() {
+    if (revoking || !window.confirm('Log out of all devices, including this one?')) return
+    setRevoking(true)
+    try {
+      await logOutEverywhere(loggedIn)
+      router.replace('/')
+    } catch (error) {
+      window.alert(error.message)
+    } finally {
+      setRevoking(false)
+    }
+  }
+
   return (
     <>
       <Navbar
@@ -105,14 +120,17 @@ export default function MainNav() {
               </Nav.Link>
             </Link>
           ) : (
-            <NavDropdown title={loggedIn} id='basic-nav-dropdown'>
-              <NavDropdown.Item
+            <NavDropdown align='end' title={loggedIn} id='basic-nav-dropdown'>
+              <NavDropdown.Item disabled={revoking}
                 onClick={() => {
                   removeToken()
                   router.replace('/')
                 }}
               >
                 Log out
+              </NavDropdown.Item>
+              <NavDropdown.Item disabled={revoking} onClick={revokeAll}>
+                {revoking ? 'Logging out…' : 'Log out all devices'}
               </NavDropdown.Item>
             </NavDropdown>
           )}

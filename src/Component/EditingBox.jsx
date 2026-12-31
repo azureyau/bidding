@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { requestListing } from '@/lib/authenticate'
 import { updateExplanation } from '@/lib/listings.mjs'
 import { editingModeAtom, loggedInAtom, selectionAtom } from '@/store'
@@ -14,6 +14,20 @@ export default function EditingBox(props) {
     defaultValues: { meaning: selection.meaning },
   })
   const [warning, setWarning] = useState('')
+
+  const pending = useRef(false)
+
+  async function onSubmit(event) {
+    event.preventDefault()
+    if (pending.current) return
+    pending.current = true
+    setWarning('')
+    try {
+      await handleSubmit(submitForm)(event)
+    } finally {
+      pending.current = false
+    }
+  }
 
   async function submitForm(data) {
     try {
@@ -32,7 +46,7 @@ export default function EditingBox(props) {
       <p>editingBox</p>
       {warning && <p role='alert'>{warning}</p>}
       <Container>
-        <Form>
+        <Form id='edit-bid' onSubmit={onSubmit}>
           <Form.Group className='mb-3'>
             <Form.Label>Bid revising</Form.Label>
             <Form.Control type='text' value={selection.bidName} disabled />
@@ -43,6 +57,7 @@ export default function EditingBox(props) {
             <Form.Control
               type='text'
               placeholder='NAT'
+              readOnly={isSubmitting}
               {...register('meaning')}
             />
           </Form.Group>
@@ -81,8 +96,8 @@ export default function EditingBox(props) {
         </Form>
         <Row>
           <Col md={3}>
-            <Button disabled={isSubmitting} variant='primary' onClick={handleSubmit(submitForm)}>
-              Submit
+            <Button disabled={isSubmitting} variant='primary' type='submit' form='edit-bid'>
+              {isSubmitting ? 'Saving…' : 'Submit'}
             </Button>{' '}
           </Col>
           <Col md={3}>
