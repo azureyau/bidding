@@ -35,7 +35,7 @@ export default function MainFrame(props) {
       ) : addMode ? (
         <AddBox playerName={props.playerName} onSaved={props.onSaved} />
       ) : (
-        <BiddingBox options={props.options} />
+        <BiddingBox options={props.options} playerName={props.playerName} onSaved={props.onSaved} />
       )}
     </>
   )

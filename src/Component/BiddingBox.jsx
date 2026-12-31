@@ -3,6 +3,7 @@ import {
   loggedInAtom,
   selectionAtom,
 } from '@/store'
+import DeleteBranch from './DeleteBranch'
 import BidOptions from './BidOptions'
 import { useAtom } from 'jotai'
 import { Button } from 'react-bootstrap'
@@ -12,6 +13,7 @@ export default function BiddingBox(props) {
   const [loggedIn] = useAtom(loggedInAtom)
   const [, setAddMode] = useAtom(addModeAtom)
   const router = useRouter()
+  const selected = props.options.find(bid => bid._id === selection?._id)
   return (
     <>
       <hr />
@@ -34,6 +36,10 @@ export default function BiddingBox(props) {
       >
         Add
       </Button>
+      {loggedIn === 'jeff' && selected && !selected.universal && (
+        <DeleteBranch key={selected._id} bid={selected} player={props.playerName}
+          user={loggedIn} onSaved={props.onSaved} />
+      )}
     </>
   )
 }
