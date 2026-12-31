@@ -7,6 +7,7 @@ import { SWRConfig } from 'swr'
 import RouteGuard from '@/src/Component/RouteGuard'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/router'
+import { startSmartPing } from '@/lib/smartPing.mjs'
 import { sessionUser, watchSession } from '@/lib/authenticate'
 
 const swr = {
@@ -17,9 +18,7 @@ export default function App({ Component, pageProps }) {
   const router = useRouter()
   const [token, setToken] = useState(undefined)
   useEffect(() => watchSession(setToken), [])
-  useEffect(() => {
-    fetch(new URL('/ping', process.env.NEXT_PUBLIC_API_URL)).catch(() => {})
-  }, [])
+  useEffect(() => startSmartPing(process.env.NEXT_PUBLIC_API_URL), [])
 
   // Never share cached bids or selected rows between accounts or players.
   const player = router.query.playerName
