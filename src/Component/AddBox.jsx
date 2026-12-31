@@ -1,7 +1,7 @@
 import { confirmAddedBid } from '@/lib/addBid.mjs'
 import { useState } from 'react'
 import { requestListing } from '@/lib/authenticate'
-import { addModeAtom, biddingSeqAtom } from '@/store'
+import { addModeAtom, biddingSeqAtom, loggedInAtom } from '@/store'
 import { useAtom } from 'jotai'
 import { Button, Col, Container, Form, Row } from 'react-bootstrap'
 import { useForm } from 'react-hook-form'
@@ -13,6 +13,7 @@ export default function AddBox(props) {
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm()
+  const [user] = useAtom(loggedInAtom)
   const [biddingSeq] = useAtom(biddingSeqAtom)
   const [_, setAddMode] = useAtom(addModeAtom)
   const [warning, setWarning] = useState('')
@@ -61,7 +62,7 @@ export default function AddBox(props) {
       const newBidData = {
         bidName: data.bidName.trim().toLowerCase(),
         meaning: data.meaning.trim(),
-        author: 'JY',
+        author: user,
         update_date: new Date().toLocaleDateString('en-GB', {
           day: 'numeric',
           month: 'short',
@@ -78,7 +79,7 @@ export default function AddBox(props) {
       const response = await requestListing(props.playerName, {
         method: 'POST',
         body: JSON.stringify(newBidData),
-      })
+      }, user)
       await confirmAddedBid(response)
     } catch (error) {
       setWarning(error.message || 'Could not save the bid. Please try again.')

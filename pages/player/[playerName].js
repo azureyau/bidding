@@ -64,13 +64,18 @@ export default function Player() {
     })
   }
 
+  function onSaved(saved) {
+    if (!saved) return mutate()
+    return mutate((bids) => bids?.map((bid) => bid._id === saved._id ? saved : bid))
+  }
+
   const options = [...data]
   sortResponse(options)
   const name = playerName[0].toUpperCase() + playerName.slice(1)
   return (
     <>
       <ControlBar player={name} />
-      <MainFrame playerName={playerName} options={options} onSaved={() => mutate()} />
+      <MainFrame playerName={playerName} options={options} onSaved={onSaved} />
     </>
   )
 }

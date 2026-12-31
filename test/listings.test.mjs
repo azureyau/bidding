@@ -34,12 +34,29 @@ test('cache separates profiles, users and selected bids', () => {
   assert.deepEqual(listingHeaders('standard', null, null, null), {})
 })
 
-test('editing an explanation leaves vulnerability and other bid fields untouched', async () => {
-  const request = async (path, options) => ({ path, ...options })
-  const result = await updateExplanation('test', 'abc', 'Natural', request)
-  assert.equal(result.path, 'test?objID=abc')
-  assert.equal(result.method, 'PUT')
-  const { update_date, ...fields } = JSON.parse(result.body)
-  assert.ok(update_date)
-  assert.deepEqual(fields, { meaning: 'Natural' })
+test('editing preserves settings and a concurrently added response for the next selection', async () => {
+  const current = {
+    _id: 'abc', meaning: 'Old', author: 'JY', response: ['first', 'new'],
+    fv: true, uf: false, vul: false, non_vul: true, previous_seq: ['parent'],
+  }
+  const request = async (path, options, expectedUser) => {
+    assert.equal(expectedUser, 'jeff')
+    assert.equal(path, 'test?objID=abc')
+    assert.equal(options.method, 'PUT')
+    const { update_date, ...fields } = JSON.parse(options.body)
+    assert.ok(update_date)
+    assert.deepEqual(fields, { meaning: 'Natural', author: 'jeff' })
+    return Response.json({ ...current, ...fields })
+  }
+  const saved = await updateExplanation('test', 'abc', 'Natural', 'jeff', request)
+  assert.deepEqual(saved, { ...current, meaning: 'Natural', author: 'jeff' })
+})
+
+test('an unconfirmed edit cannot replace the selected bid', async () => {
+  for (const response of [new Response(''), Response.json({ _id: 'other', meaning: 'new' })]) {
+    await assert.rejects(
+      updateExplanation('test', 'abc', 'new', 'jeff', async () => response),
+      /Save not confirmed/
+    )
+  }
 })

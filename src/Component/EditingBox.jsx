@@ -1,25 +1,28 @@
 import { useState } from 'react'
 import { requestListing } from '@/lib/authenticate'
 import { updateExplanation } from '@/lib/listings.mjs'
-import { editingModeAtom, selectionAtom } from '@/store'
+import { editingModeAtom, loggedInAtom, selectionAtom } from '@/store'
 import { useAtom } from 'jotai'
 import { Button, Col, Container, Form, Row } from 'react-bootstrap'
 import { useForm } from 'react-hook-form'
 
 export default function EditingBox(props) {
-  const [selection] = useAtom(selectionAtom)
+  const [user] = useAtom(loggedInAtom)
+  const [selection, setSelection] = useAtom(selectionAtom)
   const [_, setEditingMode] = useAtom(editingModeAtom)
-  const { register, handleSubmit, reset } = useForm({
+  const { register, handleSubmit, formState: { isSubmitting } } = useForm({
     defaultValues: { meaning: selection.meaning },
   })
   const [warning, setWarning] = useState('')
 
   async function submitForm(data) {
     try {
-      await updateExplanation(props.playerName, selection._id, data.meaning, requestListing)
-      reset()
+      const saved = await updateExplanation(
+        props.playerName, selection._id, data.meaning, user, requestListing
+      )
+      setSelection(saved)
       setEditingMode(false)
-      props.onSaved()
+      props.onSaved(saved)
     } catch (error) {
       setWarning(error.message)
     }
@@ -78,12 +81,12 @@ export default function EditingBox(props) {
         </Form>
         <Row>
           <Col md={3}>
-            <Button variant='primary' onClick={handleSubmit(submitForm)}>
+            <Button disabled={isSubmitting} variant='primary' onClick={handleSubmit(submitForm)}>
               Submit
             </Button>{' '}
           </Col>
           <Col md={3}>
-            <Button variant='secondary' onClick={() => setEditingMode(false)}>
+            <Button disabled={isSubmitting} variant='secondary' onClick={() => setEditingMode(false)}>
               Cancel
             </Button>
           </Col>
