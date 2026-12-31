@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { listingKey, readBids, listingHeaders } from '../lib/listings.mjs'
+import { listingKey, readBids, listingHeaders, updateExplanation } from '../lib/listings.mjs'
 
 for (const player of ['daniel', 'danielfv']) {
   test(player + ' uses the member credential for opening and follow-up bids', async () => {
@@ -32,4 +32,14 @@ test('cache separates profiles, users and selected bids', () => {
       JSON.stringify(listingKey(player, user, sequence)))))
   assert.equal(new Set(keys).size, 16)
   assert.deepEqual(listingHeaders('standard', null, null, null), {})
+})
+
+test('editing an explanation leaves vulnerability and other bid fields untouched', async () => {
+  const request = async (path, options) => ({ path, ...options })
+  const result = await updateExplanation('test', 'abc', 'Natural', request)
+  assert.equal(result.path, 'test?objID=abc')
+  assert.equal(result.method, 'PUT')
+  const { update_date, ...fields } = JSON.parse(result.body)
+  assert.ok(update_date)
+  assert.deepEqual(fields, { meaning: 'Natural' })
 })
