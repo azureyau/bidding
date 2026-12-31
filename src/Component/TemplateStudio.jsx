@@ -5,6 +5,7 @@ import { selectionAtom } from '@/store'
 import { templateRequest } from '@/lib/authenticate'
 import { canView, players } from '@/lib/session.mjs'
 import { activeDraft, blank, countNodes, sequenceIds } from '@/lib/templateDraft.mjs'
+import { withSavedTemplate } from '@/lib/templateLibrary.mjs'
 import bridge from '@/lib/templateTree.cjs'
 import TemplateTree, { CallPicker } from './TemplateTree'
 import css from './Templates.module.css'
@@ -29,7 +30,7 @@ function ReviewTree({ nodes, results }) {
 }
 
 export function TemplateStudio({ player, user, auction, options = [], onApplied, onBusy }) {
-  const [library, setLibrary] = useState([])
+  const [library, setLibrary] = useState(null)
   const [refresh, setRefresh] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -132,10 +133,15 @@ export function TemplateStudio({ player, user, auction, options = [], onApplied,
   }
   async function save() {
     const { id, version, shared, name } = draft
-    await templateRequest(player, 'save', user, { id, version, name, shared, nodes })
+    const saved = await templateRequest(player, 'save', user, { id, version, name, shared, nodes })
+    if (library && saved?._id && saved.version && Array.isArray(saved.nodes)) {
+      setLibrary(items => withSavedTemplate(items, saved))
+    } else {
+      // Recover the complete list if it was unavailable at save time.
+      reload()
+    }
     back()
     setNotice('Template saved. Existing auctions are unchanged.')
-    reload()
   }
   async function remove(item) {
     if (!window.confirm('Delete template “' + item.name + '”? Applied bids will stay in place.')) return
@@ -166,8 +172,8 @@ export function TemplateStudio({ player, user, auction, options = [], onApplied,
             {loading ? <p role="status">Loading templates…</p> : (
               <>
                 {error && <button className="btn btn-outline-secondary" onClick={reload}>Reload templates</button>}
-                {!library.length && !error && <p className={css.banner}>No templates here yet. Start with a relative step, then add responses at any level.</p>}
-                {library.map(item => {
+                {!library?.length && !error && <p className={css.banner}>No templates here yet. Start with a relative step, then add responses at any level.</p>}
+                {library?.map(item => {
                   const own = item.owner === user && item.profile === player
                   return (
                     <div key={item._id} className={css.card}>
@@ -255,7 +261,7 @@ export function TemplateStudio({ player, user, auction, options = [], onApplied,
                   onClick={() => run(preview)}>Review changes</button>
               ) : (
                 <button className="btn btn-primary ms-auto" disabled={!draft.name.trim() || !nodes.length || !!view.errors.length}
-                  onClick={() => run(save)}>Save template</button>
+                  onClick={() => run(save)}>{busy ? 'Saving…' : 'Save template'}</button>
               )}
             </div>
           </>
