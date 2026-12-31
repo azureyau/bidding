@@ -29,8 +29,8 @@ export default function MainNav() {
   return (
     <>
       <Navbar
-        className='fixed-top navbar-dark bg-dark navbar-expand-md'
-        expand='sm'
+        className='fixed-top navbar-dark bg-dark navbar-expand-lg'
+        expand='lg'
         expanded={isExpanded}
       >
         <Container>
@@ -98,6 +98,13 @@ export default function MainNav() {
                   </Nav.Link>
                 </Link>
               </div>
+              {loggedIn && (
+                <Link href='/templates' passHref legacyBehavior>
+                  <Nav.Link active={router.pathname === '/templates'} onClick={() => setIsExpanded(false)}>
+                    Templates
+                  </Nav.Link>
+                </Link>
+              )}
               <Link href='/conventions' passHref legacyBehavior>
                 <Nav.Link
                   active={router.asPath === '/conventions'}
